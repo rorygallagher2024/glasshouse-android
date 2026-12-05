@@ -2,6 +2,7 @@ package org.glasshouse.android
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
@@ -125,8 +126,22 @@ class DashboardActivity : AppCompatActivity() {
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+        fileCallback?.onReceiveValue(pickedFiles(result.resultCode, result.data))
         fileCallback = null
+    }
+
+    /**
+     * The files a picker chose. FileChooserParams.parseResult reads only the
+     * intent's data, but a picker allowed several (a page's `multiple`) hands
+     * them back as clip data, and the photo picker does so for one as well.
+     */
+    private fun pickedFiles(resultCode: Int, data: Intent?): Array<Uri>? {
+        if (resultCode != RESULT_OK || data == null) return null
+        val clip = data.clipData
+        if (clip != null && clip.itemCount > 0) {
+            return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }.toTypedArray().ifEmpty { null }
+        }
+        return data.data?.let { arrayOf(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
