@@ -74,6 +74,11 @@ class TvTileService : TileService() {
             shown?.reach == Reach.ON -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
+        // A tile has a second line from Android 10; before it, its colour alone says on or off.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            tile.updateTile()
+            return
+        }
         tile.subtitle = busyText ?: when {
             tv == null -> getString(R.string.tile_no_tv)
             shown == null -> getString(R.string.tv_checking)

@@ -4,7 +4,7 @@ A phone app for [Glasshouse](https://github.com/rorygallagher2024/glasshouse),
 the dashboard for rooted LG webOS TVs. It keeps a list of TVs and opens each
 one's web dashboard full screen. The dashboard itself is the same page a browser gets;
 the app adds the list with each TV's online status, turning a TV on, and the
-file picker the sideload tab needs. It runs on Android 10 and later.
+file picker the sideload tab needs. It runs on Android 7.0 and later.
 
 It is on [Google Play](https://play.google.com/store/apps/details?id=org.glasshouse.android).
 
