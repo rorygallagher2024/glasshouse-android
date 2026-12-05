@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One weight of the variable Manrope the dashboard uses, as its own family
-     so a style can name it directly. -->
-<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+     so a style can name it directly. The app: attributes are for Android 7,
+     before fonts in XML; the weight is Android 9 on, so 7 and 8 show one weight. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools">
     <font
         android:font="@font/manrope_variable"
         android:fontStyle="normal"
         android:fontVariationSettings="'wght' 500"
-        android:fontWeight="500" />
+        android:fontWeight="500"
+        app:font="@font/manrope_variable"
+        app:fontStyle="normal"
+        app:fontVariationSettings="'wght' 500"
+        app:fontWeight="500"
+        tools:ignore="UnusedAttribute" />
 </font-family>
