@@ -5,12 +5,13 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import androidx.core.content.ContextCompat
 
 /**
  * The gyroscope and gravity sensors, listened to only between [start] and
  * [stop]: while the remote's Motion pad is held.
  */
-class MotionSensor(context: Context) : SensorEventListener {
+class MotionSensor(private val context: Context) : SensorEventListener {
 
     private val manager = context.getSystemService(SensorManager::class.java)
     private val gyroscope = manager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
@@ -26,6 +27,8 @@ class MotionSensor(context: Context) : SensorEventListener {
         if (running || manager == null || gyroscope == null) return
         lastGyroscopeAt = 0L
         turn.clear()
+        // The dashboard turns with the phone, so "up" on screen follows it.
+        turn.screenRotation(ContextCompat.getDisplayOrDefault(context).rotation)
         // 100 Hz. Faster than 200 Hz needs HIGH_SAMPLING_RATE_SENSORS, and
         // SENSOR_DELAY_FASTEST without it throws a SecurityException (Pixel 9a, Android 17).
         running = manager.registerListener(this, gyroscope, GYROSCOPE_PERIOD_US)

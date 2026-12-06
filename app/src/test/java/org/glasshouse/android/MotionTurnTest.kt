@@ -38,6 +38,40 @@ class MotionTurnTest {
         assertEquals(0.2, pitch, 1e-9)
     }
 
+    // Landscape, turned a quarter anticlockwise (Surface.ROTATION_90): the
+    // phone's right edge is up, so gravity reads along +x, and the screen's
+    // right is the phone's bottom edge (-y).
+    @Test
+    fun landscapeTurningLeftIsYawAlone() {
+        val turn = MotionTurn()
+        turn.screenRotation(1)
+        turn.gravity(6.9, 0.0, 6.9)
+        turn.rotate(0.7071, 0.0, 0.7071, 0.5)
+        val (yaw, pitch) = read(turn)
+        assertEquals(0.5, yaw, 1e-3)
+        assertEquals(0.0, pitch, 1e-9)
+    }
+
+    @Test
+    fun landscapeTiltingTheTopUpIsPitch() {
+        val turn = MotionTurn()
+        turn.screenRotation(1)
+        turn.gravity(6.9, 0.0, 6.9)
+        turn.rotate(0.0, -2.0, 0.0, 0.1)
+        val (yaw, pitch) = read(turn)
+        assertEquals(0.0, yaw, 1e-9)
+        assertEquals(0.2, pitch, 1e-9)
+    }
+
+    @Test
+    fun otherLandscapeTiltingTheTopUpIsPitch() {
+        val turn = MotionTurn()
+        turn.screenRotation(3)
+        turn.gravity(-6.9, 0.0, 6.9)
+        turn.rotate(0.0, 2.0, 0.0, 0.1)
+        assertEquals(0.2, read(turn).second, 1e-9)
+    }
+
     @Test
     fun readingStartsAfresh() {
         val turn = MotionTurn()
