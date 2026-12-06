@@ -170,11 +170,12 @@ the section's name and whether the drawer is open; the app calls the page's
 old to do this keeps its own bar. The bottom bar makes way for the keyboard.
 
 While the dashboard's remote is on screen, on its own or in the dashboard's
-Remote modal, the phone's volume keys step the TV's volume through the
-server's `volumeStep`, as the card's buttons do: one step a press, and about
-six a second while held. The page says when its remote opens and closes with
-`remoteState(open)` on the app's bridge; for a dashboard that does not, an
-address with `view=remote` counts. Otherwise the keys are the phone's own.
+Remote modal, or its Control tab is, the phone's volume keys step the TV's
+volume through the server's `volumeStep`, as the card's buttons do: one step a
+press, and about six a second while held. The page says when its remote opens
+and closes with `remoteState(open)` on the app's bridge; for a dashboard that
+does not, an address with `view=remote` counts. It names the tab on screen by
+its key with `tabState(tab)`. Otherwise the keys are the phone's own.
 Pull-to-refresh is off while the remote is showing, so a downward drag on its
 touchpad stays with the page instead of reloading it. The
 app holds the `VIBRATE` permission so the remote's `navigator.vibrate` buzz on
