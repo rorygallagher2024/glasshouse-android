@@ -82,6 +82,13 @@ class DashboardActivity : AppCompatActivity() {
      * is judged by its address instead.
      */
     private var remoteOpen = false
+
+    /**
+     * The dashboard's tab on screen, by its key ("control"), as the page
+     * reports it. Cleared by each new page; empty from a dashboard too old
+     * to say.
+     */
+    private var tabShowing = ""
     private val main = Handler(Looper.getMainLooper())
 
     /**
@@ -227,6 +234,7 @@ class DashboardActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 mainFrameFailed = false
                 remoteOpen = false
+                tabShowing = ""
                 progress.visibility = View.VISIBLE
             }
 
@@ -493,6 +501,17 @@ class DashboardActivity : AppCompatActivity() {
             }
         }
 
+        /**
+         * The dashboard's tab on screen, by its key: on Control, as in the
+         * remote, the phone's volume keys step the TV's volume.
+         */
+        @JavascriptInterface
+        fun tabState(tab: String) {
+            runOnUiThread {
+                if (!isDestroyed) tabShowing = tab
+            }
+        }
+
         /** The remote's Motion pad: only where the phone has a gyroscope. */
         @JavascriptInterface
         fun motionAvailable(): Boolean = motion.available
@@ -526,9 +545,17 @@ class DashboardActivity : AppCompatActivity() {
     }
 
     /**
-     * While the remote is on screen the phone's volume keys step the TV's
-     * volume, as the card's buttons do; otherwise they are the phone's own.
-     * Handled here, before the WebView sees them.
+     * The phone's volume keys step the TV's volume: while the remote is on
+     * screen, or the dashboard's Control tab, with its own volume controls.
+     */
+    private fun volumeKeysForTv(): Boolean =
+        remoteShowing() ||
+            (::web.isInitialized && web.visibility == View.VISIBLE && tabShowing == "control")
+
+    /**
+     * While the remote or the Control tab is on screen the phone's volume
+     * keys step the TV's volume, as the card's buttons do; otherwise they are
+     * the phone's own. Handled here, before the WebView sees them.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val up = when (event.keyCode) {
@@ -536,7 +563,7 @@ class DashboardActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_VOLUME_DOWN -> false
             else -> return super.dispatchKeyEvent(event)
         }
-        if (!remoteShowing()) return super.dispatchKeyEvent(event)
+        if (!volumeKeysForTv()) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN &&
             volumeKeys.shouldStep(event.repeatCount, event.eventTime, stepsInFlight.get())) {
             stepVolume(up)
