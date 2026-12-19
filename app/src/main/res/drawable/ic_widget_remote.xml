@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ic_remote at the widget's 24dp and colour: the body, the D-pad ring, and two keys. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M9.5,2h5a2.5,2.5 0,0 1,2.5 2.5v15a2.5,2.5 0,0 1,-2.5 2.5h-5a2.5,2.5 0,0 1,-2.5 -2.5v-15a2.5,2.5 0,0 1,2.5 -2.5zM9.5,8.5a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0zM10.5,15h3M10.5,18.5h3"
+        android:strokeColor="@color/widget_remote_foreground"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+</vector>
