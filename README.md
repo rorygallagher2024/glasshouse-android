@@ -4,7 +4,7 @@ A phone app for [Glasshouse](https://github.com/rorygallagher2024/glasshouse),
 the dashboard for rooted LG webOS TVs. It keeps a list of TVs and opens each
 one's web dashboard full screen. The dashboard itself is the same page a browser gets;
 the app adds the list with each TV's online status, turning a TV on, and the
-file picker the sideload tab needs. It runs on Android 7.0 and later.
+file picker the sideload tab needs and saving the files the dashboard makes. It runs on Android 7.0 and later.
 
 It is on [Google Play](https://play.google.com/store/apps/details?id=org.glasshouse.android).
 
@@ -189,6 +189,12 @@ page's `motionStart()` and `motionStop()`, and `motionRead()` answers the
 radians turned left (about the vertical, as gravity has it) and tilted up
 since the last read. `motionAvailable()` is false on a phone without a
 gyroscope, and the dashboard then leaves Motion out.
+
+The dashboard saves a backup, a log, picture settings or a screenshot by
+clicking a download link to a blob, which a WebView ignores. The app takes that
+click, passes the file over its bridge with `saveFile(name, type, base64)`, and
+opens Android's save screen, so it needs no storage permission. This needs
+nothing from the dashboard, so it works with any version.
 
 Pulling down at the top of a dashboard reloads it. A TV behind HTTPS with a
 certificate the phone does not trust is reported as such rather than as
