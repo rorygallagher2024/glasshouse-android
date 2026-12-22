@@ -80,6 +80,9 @@
     <string name="dash_wake_setting_off">%1$s didn\'t turn on.\n\nIts Wake-on-LAN setting was off when it was last seen, so it doesn\'t listen for the phone. Once the TV is on, switch it on in the dashboard\'s Advanced tab, under Power.</string>
     <string name="dash_lan_denied">Glasshouse doesn\'t have permission to reach devices on the local network. Allow it from the TV list, or in Android\'s settings for the app.</string>
     <string name="dash_retry">Try again</string>
+    <string name="file_saved">File saved</string>
+    <string name="file_not_saved">The file couldn\'t be saved. Try again.</string>
+    <string name="file_no_app">No app on this phone can save files</string>
     <string name="dash_no_app">No app on this phone can open that link</string>
     <string name="intro_lead">The Glasshouse dashboard for LG webOS TVs, on the phone.</string>
     <string name="intro_server_title">Needs Glasshouse on the TV</string>

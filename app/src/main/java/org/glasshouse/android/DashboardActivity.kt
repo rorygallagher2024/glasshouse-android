@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Base64
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -36,8 +37,10 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 /** One TV's web dashboard, full screen, with a way back to the list of TVs. */
 class DashboardActivity : AppCompatActivity() {
@@ -138,6 +141,53 @@ class DashboardActivity : AppCompatActivity() {
         fileCallback = null
     }
 
+    /** The file waiting for the save screen, while it is open. */
+    private var toSave: PageFile? = null
+    private val pickPlace = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val file = toSave
+        toSave = null
+        val place = result.data?.data
+        if (result.resultCode == RESULT_OK && place != null) writeFile(file, place)
+    }
+
+    /**
+     * Opens Android's own save screen, which needs no storage permission and
+     * lets the person choose the folder and the name.
+     */
+    private fun saveFile(file: PageFile) {
+        // A second press while the save screen is opening.
+        if (toSave != null) return
+        toSave = file
+        val ask = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(file.type)
+            .putExtra(Intent.EXTRA_TITLE, file.name)
+        try {
+            pickPlace.launch(ask)
+        } catch (e: ActivityNotFoundException) {
+            toSave = null
+            Toast.makeText(this, R.string.file_no_app, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** file is null when Android closed the app behind the save screen. */
+    private fun writeFile(file: PageFile?, place: Uri) {
+        val app = applicationContext
+        thread {
+            val saved = file != null && try {
+                // "t": saving over a longer file leaves none of it behind.
+                app.contentResolver.openOutputStream(place, "wt")?.use { it.write(file.bytes) } != null
+            } catch (e: IOException) {
+                false
+            } catch (e: SecurityException) {
+                false
+            }
+            main.post {
+                Toast.makeText(app, if (saved) R.string.file_saved else R.string.file_not_saved, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     /**
      * The files a picker chose. FileChooserParams.parseResult reads only the
      * intent's data, but a picker allowed several (a page's `multiple`) hands
@@ -221,7 +271,8 @@ class DashboardActivity : AppCompatActivity() {
         }
         // Only the TV's own pages load here, and all this can do is recolour
         // the bars, follow the page's menu, hand the volume keys to its remote,
-        // and give its Motion pad the phone's turning while the pad is held.
+        // give its Motion pad the phone's turning while the pad is held, and
+        // offer a file to save, which the person then places or cancels.
         web.addJavascriptInterface(PageBridge(), "GlasshouseApp")
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -245,6 +296,7 @@ class DashboardActivity : AppCompatActivity() {
                 if (mainFrameFailed) return
                 showPage()
                 view.evaluateJavascript(WATCH_BACKGROUND, null)
+                view.evaluateJavascript(PageFile.WATCH_DOWNLOADS, null)
             }
 
             // The remote's address can come and go without a new page, through
@@ -257,6 +309,7 @@ class DashboardActivity : AppCompatActivity() {
                 progress.visibility = View.INVISIBLE
                 refresh.isRefreshing = false
                 view.evaluateJavascript(WATCH_BACKGROUND, null)
+                view.evaluateJavascript(PageFile.WATCH_DOWNLOADS, null)
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -509,6 +562,20 @@ class DashboardActivity : AppCompatActivity() {
         fun tabState(tab: String) {
             runOnUiThread {
                 if (!isDestroyed) tabShowing = tab
+            }
+        }
+
+        /** A file the page made to be kept, its bytes in base64. */
+        @JavascriptInterface
+        fun saveFile(name: String, type: String, base64: String) {
+            val bytes = try {
+                Base64.decode(base64, Base64.DEFAULT)
+            } catch (e: IllegalArgumentException) {
+                return
+            }
+            val file = PageFile(name, type, bytes)
+            runOnUiThread {
+                if (!isDestroyed) saveFile(file)
             }
         }
 
