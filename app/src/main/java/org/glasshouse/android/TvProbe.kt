@@ -1,5 +1,6 @@
 package org.glasshouse.android
 
+import android.webkit.CookieManager
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -49,7 +50,26 @@ object TvProbe {
      */
     data class Power(val on: Boolean, val label: String)
 
-    data class Status(val reach: Reach, val identity: Identity?, val power: Power?, val showing: Showing?)
+    /** [signIn] marks a TV with a password, where this phone has not signed in. */
+    data class Status(
+        val reach: Reach,
+        val identity: Identity?,
+        val power: Power?,
+        val showing: Showing?,
+        val signIn: Boolean = false,
+    )
+
+    /** What a control answers in place of the server's reason where the TV's password is needed. */
+    const val SIGN_IN = "sign-in"
+
+    /**
+     * The cookies the dashboard's page has for an address. Signing in on a TV
+     * with a password leaves one there, so the app's own requests are signed in
+     * by the same page. A phone whose WebView is missing or updating has none.
+     */
+    internal var cookies: (String) -> String? = { url ->
+        try { CookieManager.getInstance().getCookie(url) } catch (e: RuntimeException) { null }
+    }
 
     private const val TIMEOUT_MS = 4000
 
@@ -76,8 +96,9 @@ object TvProbe {
     fun status(link: TvLink): Status {
         val reach = check(link)
         if (reach != Reach.ANSWERS) return Status(reach, null, null, null)
-        val stats = stats(link)
-        return Status(reach, stats?.let(::identityOf), stats?.let(::powerOf), stats?.let(::showingOf))
+        var signIn = false
+        val stats = stats(link) { signIn = true }
+        return Status(reach, stats?.let(::identityOf), stats?.let(::powerOf), stats?.let(::showingOf), signIn)
     }
 
     /**
@@ -117,6 +138,7 @@ object TvProbe {
             if (value != null) request.put("value", value)
             conn.outputStream.use { it.write(request.toString().toByteArray()) }
             val code = conn.responseCode
+            if (asksToSignIn(conn)) return SIGN_IN
             val body = (if (code < 400) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
             val reply = try { JSONObject(body) } catch (e: JSONException) { null }
@@ -152,9 +174,14 @@ object TvProbe {
         }
     }
 
-    private fun stats(link: TvLink): JSONObject? {
+    /** A server with a password says so on every 401, whatever token was sent. */
+    private fun asksToSignIn(conn: HttpURLConnection) =
+        conn.responseCode == 401 && conn.getHeaderField("X-Glasshouse-Sign-In") != null
+
+    private fun stats(link: TvLink, onSignIn: () -> Unit = {}): JSONObject? {
         val conn = open("${link.origin}/api/stats${tokenQuery(link)}", TIMEOUT_MS) ?: return null
         return try {
+            if (asksToSignIn(conn)) onSignIn()
             if (conn.responseCode != 200) return null
             JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
         } catch (e: IOException) {
@@ -203,6 +230,7 @@ object TvProbe {
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
             instanceFollowRedirects = false
+            cookies(url)?.takeIf { it.isNotEmpty() }?.let { setRequestProperty("Cookie", it) }
         }
     } catch (e: IOException) {
         null

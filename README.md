@@ -48,6 +48,11 @@ minutes, and a TV whose MAC matches takes its new address, keeping its name
 and token. Scanning its QR code again, or adding it by the new address, does
 the same. A fixed address for the TV on the router avoids the move altogether.
 
+On a TV with a password, the dashboard opens on its sign-in page. The app's own
+requests (the list, the tile, power and volume) send the cookie that signing in
+leaves in the WebView, so signing in once covers them all, for 90 days or until
+the password changes. Until then the card and the tile say Sign in needed.
+
 The list, tokens included, stays in the app's private storage and is left out
 of Android backups and phone-to-phone transfers.
 
