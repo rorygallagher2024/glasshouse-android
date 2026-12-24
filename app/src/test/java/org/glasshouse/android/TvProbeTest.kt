@@ -56,4 +56,16 @@ class TvProbeTest {
         TvProbe.status(link)
         assertEquals(listOf("glasshouse_signin=abc", "glasshouse_signin=abc"), sent)
     }
+
+    @Test
+    fun `the volume is the sound system's where the server follows it`() {
+        assertEquals(15, TvProbe.volumeOf(15, null))
+        assertEquals(25, TvProbe.volumeOf(15, 25))
+        // Followed and not yet known, or a receiver that only takes up and down: JSON's null, an object
+        // of its own on Android and missing from these tests.
+        val none = Any()
+        assertEquals(null, TvProbe.volumeOf(15, none))
+        assertEquals(null, TvProbe.volumeOf(none, null))
+        assertEquals(null, TvProbe.volumeOf(null, null))
+    }
 }
