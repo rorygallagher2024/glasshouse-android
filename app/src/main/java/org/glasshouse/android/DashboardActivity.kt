@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.util.Base64
 import android.view.KeyEvent
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
@@ -410,7 +411,7 @@ class DashboardActivity : AppCompatActivity() {
                     TvPower.TurnOn.On -> load()
                     is TvPower.TurnOn.Refused -> {
                         progress.visibility = View.INVISIBLE
-                        val reason = result.reason.ifEmpty { getString(R.string.dash_power_on_no_reply) }
+                        val reason = controlFailure(result.reason)
                         showStatus(getString(R.string.dash_power_on_refused, target.name, reason), canRetry = true, canWake = true)
                     }
                     TvPower.TurnOn.NoAnswer -> if (target.mac == null) showError() else showWakeFailed()
@@ -655,7 +656,7 @@ class DashboardActivity : AppCompatActivity() {
                 if (now - stepFailedAt < STEP_FAILED_QUIET_MS) return@post
                 stepFailedAt = now
                 Toast.makeText(this, getString(R.string.tv_volume_failed, target.name,
-                    problem.ifEmpty { getString(R.string.dash_power_on_no_reply) }), Toast.LENGTH_SHORT).show()
+                    controlFailure(problem)), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -681,6 +682,8 @@ class DashboardActivity : AppCompatActivity() {
         main.removeCallbacks(recheck)
         motion.stop()
         if (::web.isInitialized) {
+            // A sign-in just made is written out now, for the list and the tile.
+            CookieManager.getInstance().flush()
             web.onPause()
             web.pauseTimers()
             pausedAt = SystemClock.elapsedRealtime()

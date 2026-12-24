@@ -500,13 +500,13 @@ class MainActivity : AppCompatActivity() {
                 when (val r = TvPower.turnOn(this, tv) { !isDestroyed }) {
                     TvPower.TurnOn.On -> null
                     is TvPower.TurnOn.Refused -> getString(R.string.tv_turn_on_failed, tv.name,
-                        r.reason.ifEmpty { getString(R.string.dash_power_on_no_reply) })
+                        controlFailure(r.reason))
                     TvPower.TurnOn.NoAnswer -> getString(
                         if (tv.wakeOnLan == false) R.string.tv_wake_failed_setting else R.string.tv_wake_failed, tv.name)
                 }
             } else {
                 TvPower.turnOff(tv)?.let { reason ->
-                    getString(R.string.tv_turn_off_failed, tv.name, reason.ifEmpty { getString(R.string.dash_power_on_no_reply) })
+                    getString(R.string.tv_turn_off_failed, tv.name, controlFailure(reason))
                 }
             }
             // "Turning on" stays until the TV says it is on, not just that it was asked.
@@ -538,7 +538,7 @@ class MainActivity : AppCompatActivity() {
                 if (isDestroyed) return@post
                 if (problem != null) {
                     Toast.makeText(this, getString(R.string.tv_volume_failed, tv.name,
-                        problem.ifEmpty { getString(R.string.dash_power_on_no_reply) }), Toast.LENGTH_LONG).show()
+                        controlFailure(problem)), Toast.LENGTH_LONG).show()
                 }
                 store.get(tv.id)?.let { check(it) }
             }
@@ -578,6 +578,7 @@ class MainActivity : AppCompatActivity() {
             val (label, dot, frame, colour) = when (state.reach) {
                 Reach.ON -> Pill(getString(R.string.tv_on), R.drawable.dot_online, R.drawable.pill_on, R.color.green)
                 Reach.ONLINE -> Pill(getString(R.string.tv_online), R.drawable.dot_online, R.drawable.pill_on, R.color.green)
+                Reach.SIGN_IN -> Pill(getString(R.string.tv_sign_in), R.drawable.dot_asleep, R.drawable.pill_asleep, R.color.fg80)
                 Reach.ASLEEP -> Pill(
                     state.label.orEmpty().ifEmpty { getString(R.string.tv_standby) },
                     R.drawable.dot_asleep, R.drawable.pill_asleep, R.color.fg80,

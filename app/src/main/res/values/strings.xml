@@ -23,6 +23,8 @@
     <string name="tv_token">Token, if the TV has one</string>
     <string name="tv_default_name">TV at %1$s</string>
     <string name="tv_online">Online</string>
+    <string name="tv_sign_in">Sign in needed</string>
+    <string name="tv_sign_in_first">open its dashboard and sign in first</string>
     <string name="tv_offline">Offline</string>
     <string name="tv_on">On</string>
     <string name="tv_count">Televisions · %1$d</string>
