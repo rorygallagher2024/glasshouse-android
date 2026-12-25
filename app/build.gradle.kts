@@ -27,8 +27,8 @@ android {
         applicationId = "org.glasshouse.android"
         minSdk = 24
         targetSdk = 37
-        versionCode = 12
-        versionName = "0.10.0"
+        versionCode = 13
+        versionName = "0.10.1"
     }
 
     signingConfigs {
