@@ -33,13 +33,16 @@ object TvProbe {
 
     /**
      * What is on screen: the input or app, SDR or an HDR format, and picture
-     * mode; and the volume, for the card's quick controls.
+     * mode; and the volume, for the card's quick controls. [volume] is null
+     * where the level is not known, and [volumeKeys] false where nothing here
+     * can change it.
      */
     data class Showing(
         val source: String?,
         val range: String?,
         val picture: String?,
         val volume: Int? = null,
+        val volumeKeys: Boolean = false,
         val muted: Boolean = false,
     )
 
@@ -210,11 +213,24 @@ object TvProbe {
             source = stats.optString("app_name").ifEmpty { null },
             range = picture?.optString("dynamicRange").orEmpty().ifEmpty { null },
             picture = picture?.optString("mode").orEmpty().ifEmpty { null },
-            volume = if (stats.has("volume")) stats.optInt("volume") else null,
+            volume = volumeOf(stats.opt("volume"), stats.opt("sound_system_volume")),
+            // A server from before volume_control says none by a volume of null.
+            volumeKeys = when (stats.optString("volume_control")) {
+                "none" -> false
+                "" -> !stats.isNull("volume")
+                else -> true
+            },
             muted = stats.optBoolean("muted"),
         )
         return showing.takeIf { it.source != null || it.range != null || it.picture != null }
     }
+
+    /**
+     * The level to show: a sound system's own over ARC where the server
+     * follows it, else the TV's. Not the TV's in its place while the sound
+     * system has yet to say: that count is not what is heard.
+     */
+    internal fun volumeOf(tv: Any?, system: Any?): Int? = ((system ?: tv) as? Number)?.toInt()
 
     private fun powerOf(stats: JSONObject): Power? {
         val p = stats.optJSONObject("powerState") ?: return null

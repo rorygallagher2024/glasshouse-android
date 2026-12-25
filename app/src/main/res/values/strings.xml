@@ -41,6 +41,7 @@
     <string name="tv_wake_failed">%1$s didn\'t turn on. Waking a TV needs Wake-on-LAN switched on in its settings, and the TV in standby rather than unplugged.</string>
     <string name="tv_wake_failed_setting">%1$s didn\'t turn on: its Wake-on-LAN is off. It can be switched on in the dashboard\'s Advanced tab, under Power, while the TV is on.</string>
     <string name="tv_volume_level">Volume · %1$d</string>
+    <string name="tv_volume_unknown">Volume · –</string>
     <string name="tv_volume_muted">Muted</string>
     <string name="tv_volume_up">Volume up</string>
     <string name="tv_volume_down">Volume down</string>

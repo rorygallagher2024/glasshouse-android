@@ -60,6 +60,7 @@ class LastSeen(context: Context) {
                 range = it.optString("range").ifEmpty { null },
                 picture = it.optString("picture").ifEmpty { null },
                 volume = if (it.has("volume")) it.optInt("volume") else null,
+                volumeKeys = it.optBoolean("volumeKeys", it.has("volume")),
                 muted = it.optBoolean("muted"),
             )
         }
@@ -76,6 +77,7 @@ class LastSeen(context: Context) {
             s.range?.let { j.put("range", it) }
             s.picture?.let { j.put("picture", it) }
             s.volume?.let { j.put("volume", it) }
+            j.put("volumeKeys", s.volumeKeys)
             j.put("muted", s.muted)
             o.put("showing", j)
         }
