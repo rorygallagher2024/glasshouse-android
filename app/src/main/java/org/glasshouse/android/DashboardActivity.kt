@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -114,6 +115,9 @@ class DashboardActivity : AppCompatActivity() {
      */
     private var navAvailable = false
     private var navOpen = false
+
+    /** The finger is on a part of the page that scrolls by itself, such as a dialog. */
+    private var onInnerScroll = false
 
     /** When the app went to the background, to recheck the TV on return. */
     private var pausedAt = 0L
@@ -297,19 +301,21 @@ class DashboardActivity : AppCompatActivity() {
                 if (mainFrameFailed) return
                 showPage()
                 view.evaluateJavascript(WATCH_BACKGROUND, null)
+                view.evaluateJavascript(WATCH_INNER_SCROLL, null)
                 view.evaluateJavascript(PageFile.WATCH_DOWNLOADS, null)
             }
 
             // The remote's address can come and go without a new page, through
             // the dashboard's own history.
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                followRemote()
+                followPull()
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.INVISIBLE
                 refresh.isRefreshing = false
                 view.evaluateJavascript(WATCH_BACKGROUND, null)
+                view.evaluateJavascript(WATCH_INNER_SCROLL, null)
                 view.evaluateJavascript(PageFile.WATCH_DOWNLOADS, null)
             }
 
@@ -428,7 +434,7 @@ class DashboardActivity : AppCompatActivity() {
     private fun showPage() {
         errorView.visibility = View.GONE
         web.visibility = View.VISIBLE
-        followRemote()
+        followPull()
         navMenu.visibility = if (navAvailable) View.VISIBLE else View.INVISIBLE
     }
 
@@ -536,9 +542,20 @@ class DashboardActivity : AppCompatActivity() {
                 if (isDestroyed) return@runOnUiThread
                 navAvailable = drawer
                 navOpen = drawer && open
+                followPull()
                 navLabel.text = section
                 navMenu.contentDescription = getString(R.string.dash_menu_named, section)
                 if (errorView.visibility != View.VISIBLE) navMenu.visibility = if (drawer) View.VISIBLE else View.INVISIBLE
+            }
+        }
+
+        /** A touch began on a part of the page that scrolls by itself. */
+        @JavascriptInterface
+        fun innerScroll() {
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                onInnerScroll = true
+                followPull()
             }
         }
 
@@ -551,7 +568,7 @@ class DashboardActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 remoteOpen = open
-                followRemote()
+                followPull()
             }
         }
 
@@ -604,12 +621,22 @@ class DashboardActivity : AppCompatActivity() {
             (remoteOpen || TvLink.isRemoteUrl(web.url))
 
     /**
-     * Pull-to-refresh is off while the remote is on screen: a downward drag
-     * on its touchpad, with the page at the top, would otherwise be taken
-     * from the page and reload it. Back on when the remote closes.
+     * Pull-to-refresh is off while the remote or the menu is on screen, and
+     * for a touch on a part of the page that scrolls by itself. It only knows
+     * whether the page is at the top, so it would otherwise take a downward
+     * drag there and reload the page.
      */
-    private fun followRemote() {
-        if (web.visibility == View.VISIBLE) refresh.isEnabled = !remoteShowing()
+    private fun followPull() {
+        if (web.visibility == View.VISIBLE) refresh.isEnabled = !remoteShowing() && !navOpen && !onInnerScroll
+    }
+
+    // Each touch starts afresh: the page says at once if it is on a part that scrolls.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && onInnerScroll) {
+            onInnerScroll = false
+            followPull()
+        }
+        return super.dispatchTouchEvent(event)
     }
 
     /**
@@ -741,6 +768,21 @@ class DashboardActivity : AppCompatActivity() {
 
         /** For a server that answered the probe but then stalls on the page. */
         private const val PAGE_TIMEOUT_MS = 15_000L
+
+        /** Tells the app when a touch begins on a part of the page that scrolls by itself. */
+        private val WATCH_INNER_SCROLL = """
+            (function () {
+              if (window.__glasshouseInnerScroll) return;
+              window.__glasshouseInnerScroll = true;
+              addEventListener('touchstart', function (e) {
+                for (var n = e.target; n && n.nodeType === 1 && n !== document.body; n = n.parentNode) {
+                  if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) {
+                    return GlasshouseApp.innerScroll();
+                  }
+                }
+              }, { capture: true, passive: true });
+            })();
+        """.trimIndent()
 
         /**
          * Reports the page's background now and whenever the dashboard's
