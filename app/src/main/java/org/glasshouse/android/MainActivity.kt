@@ -430,7 +430,6 @@ class MainActivity : AppCompatActivity() {
                     model = identity.model ?: older.model,
                 ))
                 store.remove(added.id)
-                // A removed TV leaves its widgets opening the list rather than a dead remote.
                 RemoteWidgetProvider.refresh(this, store.all())
                 refresh()
                 Toast.makeText(this, getString(R.string.tv_updated, older.name), Toast.LENGTH_SHORT).show()
@@ -443,7 +442,6 @@ class MainActivity : AppCompatActivity() {
             .setMessage(getString(R.string.tv_remove_confirm, tv.name))
             .setPositiveButton(R.string.tv_remove) { _, _ ->
                 store.remove(tv.id)
-                // A removed TV leaves its widgets opening the list rather than a dead remote.
                 RemoteWidgetProvider.refresh(this, store.all())
                 refresh()
             }

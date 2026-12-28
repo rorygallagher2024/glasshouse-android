@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Preview for launchers before Android 12, which do not use previewLayout. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:width="110dp"

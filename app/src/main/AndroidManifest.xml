@@ -52,7 +52,6 @@
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Home screen: one tap opens the chosen TV's remote. -->
         <receiver
             android:name=".RemoteWidgetProvider"
             android:exported="true"
@@ -65,7 +64,6 @@
                 android:resource="@xml/remote_widget_info" />
         </receiver>
 
-        <!-- Asks which TV the widget opens, as it is placed or reconfigured. -->
         <activity
             android:name=".RemoteWidgetConfigureActivity"
             android:excludeFromRecents="true"

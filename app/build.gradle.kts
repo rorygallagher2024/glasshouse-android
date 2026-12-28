@@ -56,10 +56,6 @@ android {
     buildFeatures {
         buildConfig = true
     }
-    lint {
-        // The app's own screens are English; only the Remote widget's strings are Polish.
-        warning += "MissingTranslation"
-    }
 }
 
 dependencies {

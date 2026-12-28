@@ -52,8 +52,6 @@
     <string name="tv_tile_chosen">The Quick Settings tile now turns %1$s on and off</string>
     <string name="tile_label">Glasshouse TV</string>
     <string name="tile_no_tv">No TV chosen</string>
-
-    <!-- The home screen widget: one tap opens the chosen TV's remote. -->
     <string name="widget_remote">Remote</string>
     <string name="widget_remote_description">Opens the chosen TV\'s remote</string>
     <string name="widget_choose_tv">Choose a TV</string>

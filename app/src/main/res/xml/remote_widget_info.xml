@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Remote widget: one tap opens the chosen TV's remote. Its TV is chosen
-     when the widget is placed, and can be changed by reconfiguring it. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="org.glasshouse.android.RemoteWidgetConfigureActivity"
     android:description="@string/widget_remote_description"

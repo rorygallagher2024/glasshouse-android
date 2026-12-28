@@ -18,7 +18,6 @@
     <color name="red">#D42020</color>
     <color name="green">#157F37</color>
 
-    <!-- The Remote widget keeps its own colours in both themes. -->
     <color name="widget_remote_background">#2D3134</color>
     <color name="widget_remote_foreground">#DCE3EB</color>
 

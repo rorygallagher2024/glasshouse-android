@@ -67,8 +67,6 @@
 
     <style name="Theme.Glasshouse" parent="Base.Theme.Glasshouse" />
 
-    <!-- The widget's TV picker: a dialog over the launcher, as the widget is placed.
-         Inherits from Base.Theme.Glasshouse to avoid Theme.Glasshouse's splash screen items. -->
     <style name="Theme.Glasshouse.WidgetConfigure" parent="Base.Theme.Glasshouse">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

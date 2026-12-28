@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The Remote widget's corners; values-v31 matches the system's own. -->
     <dimen name="widget_remote_radius">16dp</dimen>
 </resources>
