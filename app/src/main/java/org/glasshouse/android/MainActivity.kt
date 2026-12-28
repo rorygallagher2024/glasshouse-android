@@ -507,13 +507,13 @@ class MainActivity : AppCompatActivity() {
                 when (val r = TvPower.turnOn(this, tv) { !isDestroyed }) {
                     TvPower.TurnOn.On -> null
                     is TvPower.TurnOn.Refused -> getString(R.string.tv_turn_on_failed, tv.name,
-                        r.reason.ifEmpty { getString(R.string.dash_power_on_no_reply) })
+                        controlFailure(r.reason))
                     TvPower.TurnOn.NoAnswer -> getString(
                         if (tv.wakeOnLan == false) R.string.tv_wake_failed_setting else R.string.tv_wake_failed, tv.name)
                 }
             } else {
                 TvPower.turnOff(tv)?.let { reason ->
-                    getString(R.string.tv_turn_off_failed, tv.name, reason.ifEmpty { getString(R.string.dash_power_on_no_reply) })
+                    getString(R.string.tv_turn_off_failed, tv.name, controlFailure(reason))
                 }
             }
             // "Turning on" stays until the TV says it is on, not just that it was asked.
@@ -545,7 +545,7 @@ class MainActivity : AppCompatActivity() {
                 if (isDestroyed) return@post
                 if (problem != null) {
                     Toast.makeText(this, getString(R.string.tv_volume_failed, tv.name,
-                        problem.ifEmpty { getString(R.string.dash_power_on_no_reply) }), Toast.LENGTH_LONG).show()
+                        controlFailure(problem)), Toast.LENGTH_LONG).show()
                 }
                 store.get(tv.id)?.let { check(it) }
             }
@@ -585,6 +585,7 @@ class MainActivity : AppCompatActivity() {
             val (label, dot, frame, colour) = when (state.reach) {
                 Reach.ON -> Pill(getString(R.string.tv_on), R.drawable.dot_online, R.drawable.pill_on, R.color.green)
                 Reach.ONLINE -> Pill(getString(R.string.tv_online), R.drawable.dot_online, R.drawable.pill_on, R.color.green)
+                Reach.SIGN_IN -> Pill(getString(R.string.tv_sign_in), R.drawable.dot_asleep, R.drawable.pill_asleep, R.color.fg80)
                 Reach.ASLEEP -> Pill(
                     state.label.orEmpty().ifEmpty { getString(R.string.tv_standby) },
                     R.drawable.dot_asleep, R.drawable.pill_asleep, R.color.fg80,
@@ -609,19 +610,22 @@ class MainActivity : AppCompatActivity() {
                 bindPart(picture, showing.picture)
             }
 
-            val volume = showing?.volume
-            volumeRow.visibility = if (volume != null && busyNow == null) View.VISIBLE else View.GONE
-            if (volume != null) {
-                volumeLevel.text = if (showing.muted) getString(R.string.tv_volume_muted) else getString(R.string.tv_volume_level, volume)
+            volumeRow.visibility = if (showing?.volumeKeys == true && busyNow == null) View.VISIBLE else View.GONE
+            if (showing?.volumeKeys == true) {
+                volumeLevel.text = when {
+                    showing.muted -> getString(R.string.tv_volume_muted)
+                    showing.volume == null -> getString(R.string.tv_volume_unknown)
+                    else -> getString(R.string.tv_volume_level, showing.volume)
+                }
                 mute.setImageResource(if (showing.muted) R.drawable.ic_volume_off else R.drawable.ic_volume)
                 mute.contentDescription = getString(if (showing.muted) R.string.tv_unmute else R.string.tv_mute)
                 volumeDown.setOnClickListener {
                     it.tap()
-                    volume(tv, { it.copy(volume = maxOf(0, (it.volume ?: 0) - 1)) }) { TvProbe.volumeStep(tv.link, up = false) }
+                    volume(tv, { it.copy(volume = it.volume?.let { v -> maxOf(0, v - 1) }) }) { TvProbe.volumeStep(tv.link, up = false) }
                 }
                 volumeUp.setOnClickListener {
                     it.tap()
-                    volume(tv, { it.copy(volume = minOf(100, (it.volume ?: 0) + 1)) }) { TvProbe.volumeStep(tv.link, up = true) }
+                    volume(tv, { it.copy(volume = it.volume?.let { v -> minOf(100, v + 1) }) }) { TvProbe.volumeStep(tv.link, up = true) }
                 }
                 mute.setOnClickListener {
                     it.tap()

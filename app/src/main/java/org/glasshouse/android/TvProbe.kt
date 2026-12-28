@@ -1,5 +1,6 @@
 package org.glasshouse.android
 
+import android.webkit.CookieManager
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -32,13 +33,16 @@ object TvProbe {
 
     /**
      * What is on screen: the input or app, SDR or an HDR format, and picture
-     * mode; and the volume, for the card's quick controls.
+     * mode; and the volume, for the card's quick controls. [volume] is null
+     * where the level is not known, and [volumeKeys] false where nothing here
+     * can change it.
      */
     data class Showing(
         val source: String?,
         val range: String?,
         val picture: String?,
         val volume: Int? = null,
+        val volumeKeys: Boolean = false,
         val muted: Boolean = false,
     )
 
@@ -49,7 +53,26 @@ object TvProbe {
      */
     data class Power(val on: Boolean, val label: String)
 
-    data class Status(val reach: Reach, val identity: Identity?, val power: Power?, val showing: Showing?)
+    /** [signIn] marks a TV with a password, where this phone has not signed in. */
+    data class Status(
+        val reach: Reach,
+        val identity: Identity?,
+        val power: Power?,
+        val showing: Showing?,
+        val signIn: Boolean = false,
+    )
+
+    /** What a control answers in place of the server's reason where the TV's password is needed. */
+    const val SIGN_IN = "sign-in"
+
+    /**
+     * The cookies the dashboard's page has for an address. Signing in on a TV
+     * with a password leaves one there, so the app's own requests are signed in
+     * by the same page. A phone whose WebView is missing or updating has none.
+     */
+    internal var cookies: (String) -> String? = { url ->
+        try { CookieManager.getInstance().getCookie(url) } catch (e: RuntimeException) { null }
+    }
 
     private const val TIMEOUT_MS = 4000
 
@@ -76,8 +99,9 @@ object TvProbe {
     fun status(link: TvLink): Status {
         val reach = check(link)
         if (reach != Reach.ANSWERS) return Status(reach, null, null, null)
-        val stats = stats(link)
-        return Status(reach, stats?.let(::identityOf), stats?.let(::powerOf), stats?.let(::showingOf))
+        var signIn = false
+        val stats = stats(link) { signIn = true }
+        return Status(reach, stats?.let(::identityOf), stats?.let(::powerOf), stats?.let(::showingOf), signIn)
     }
 
     /**
@@ -117,6 +141,7 @@ object TvProbe {
             if (value != null) request.put("value", value)
             conn.outputStream.use { it.write(request.toString().toByteArray()) }
             val code = conn.responseCode
+            if (asksToSignIn(conn)) return SIGN_IN
             val body = (if (code < 400) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
             val reply = try { JSONObject(body) } catch (e: JSONException) { null }
@@ -152,9 +177,14 @@ object TvProbe {
         }
     }
 
-    private fun stats(link: TvLink): JSONObject? {
+    /** A server with a password says so on every 401, whatever token was sent. */
+    private fun asksToSignIn(conn: HttpURLConnection) =
+        conn.responseCode == 401 && conn.getHeaderField("X-Glasshouse-Sign-In") != null
+
+    private fun stats(link: TvLink, onSignIn: () -> Unit = {}): JSONObject? {
         val conn = open("${link.origin}/api/stats${tokenQuery(link)}", TIMEOUT_MS) ?: return null
         return try {
+            if (asksToSignIn(conn)) onSignIn()
             if (conn.responseCode != 200) return null
             JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
         } catch (e: IOException) {
@@ -183,11 +213,24 @@ object TvProbe {
             source = stats.optString("app_name").ifEmpty { null },
             range = picture?.optString("dynamicRange").orEmpty().ifEmpty { null },
             picture = picture?.optString("mode").orEmpty().ifEmpty { null },
-            volume = if (stats.has("volume")) stats.optInt("volume") else null,
+            volume = volumeOf(stats.opt("volume"), stats.opt("sound_system_volume")),
+            // A server from before volume_control says none by a volume of null.
+            volumeKeys = when (stats.optString("volume_control")) {
+                "none" -> false
+                "" -> !stats.isNull("volume")
+                else -> true
+            },
             muted = stats.optBoolean("muted"),
         )
         return showing.takeIf { it.source != null || it.range != null || it.picture != null }
     }
+
+    /**
+     * The level to show: a sound system's own over ARC where the server
+     * follows it, else the TV's. Not the TV's in its place while the sound
+     * system has yet to say: that count is not what is heard.
+     */
+    internal fun volumeOf(tv: Any?, system: Any?): Int? = ((system ?: tv) as? Number)?.toInt()
 
     private fun powerOf(stats: JSONObject): Power? {
         val p = stats.optJSONObject("powerState") ?: return null
@@ -203,6 +246,7 @@ object TvProbe {
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
             instanceFollowRedirects = false
+            cookies(url)?.takeIf { it.isNotEmpty() }?.let { setRequestProperty("Cookie", it) }
         }
     } catch (e: IOException) {
         null

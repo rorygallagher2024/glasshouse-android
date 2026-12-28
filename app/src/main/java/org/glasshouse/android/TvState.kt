@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONObject
 
 /** How a TV answers, as the list and the tile show it. */
-enum class Reach { CHECKING, ON, ASLEEP, ONLINE, OFFLINE, UNTRUSTED_CERT }
+enum class Reach { CHECKING, ON, ASLEEP, ONLINE, SIGN_IN, OFFLINE, UNTRUSTED_CERT }
 
 /**
  * A TV's state as shown. [label] is the server's name for a dark TV's state,
@@ -18,12 +18,20 @@ data class Shown(
     val stale: Boolean = false,
 )
 
+/** Why a control failed, in words: the server's own reason where it gave one. */
+fun Context.controlFailure(reason: String): String = when (reason) {
+    "" -> getString(R.string.dash_power_on_no_reply)
+    TvProbe.SIGN_IN -> getString(R.string.tv_sign_in_first)
+    else -> reason
+}
+
 /** The state a probe result comes to. */
 fun TvProbe.Status.toShown(): Shown {
     val power = power
     return when (reach) {
         // Without stats (a wrong token, say) the power state is unknown.
         TvProbe.Reach.ANSWERS -> when {
+            signIn -> Shown(Reach.SIGN_IN)
             power == null -> Shown(Reach.ONLINE)
             power.on -> Shown(Reach.ON, showing = showing)
             else -> Shown(Reach.ASLEEP, power.label)
@@ -52,6 +60,7 @@ class LastSeen(context: Context) {
                 range = it.optString("range").ifEmpty { null },
                 picture = it.optString("picture").ifEmpty { null },
                 volume = if (it.has("volume")) it.optInt("volume") else null,
+                volumeKeys = it.optBoolean("volumeKeys", it.has("volume")),
                 muted = it.optBoolean("muted"),
             )
         }
@@ -68,6 +77,7 @@ class LastSeen(context: Context) {
             s.range?.let { j.put("range", it) }
             s.picture?.let { j.put("picture", it) }
             s.volume?.let { j.put("volume", it) }
+            j.put("volumeKeys", s.volumeKeys)
             j.put("muted", s.muted)
             o.put("showing", j)
         }

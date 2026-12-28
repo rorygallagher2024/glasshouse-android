@@ -35,7 +35,7 @@ class TvTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val tv = TileChoice.tv(this)
-        if (tv == null || !LocalNetwork.granted(this)) {
+        if (tv == null || !LocalNetwork.granted(this) || last?.reach == Reach.SIGN_IN) {
             openApp()
             return
         }
@@ -85,6 +85,7 @@ class TvTileService : TileService() {
             shown.reach == Reach.ON -> getString(R.string.tv_on)
             shown.reach == Reach.ASLEEP -> shown.label.orEmpty().ifEmpty { getString(R.string.tv_standby) }
             shown.reach == Reach.OFFLINE -> getString(R.string.tv_offline)
+            shown.reach == Reach.SIGN_IN -> getString(R.string.tv_sign_in)
             else -> getString(R.string.tv_online)
         }
         tile.updateTile()

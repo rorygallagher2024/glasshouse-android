@@ -11,8 +11,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Base64
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
@@ -36,8 +39,10 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 /** One TV's web dashboard, full screen, with a way back to the list of TVs. */
 class DashboardActivity : AppCompatActivity() {
@@ -111,6 +116,9 @@ class DashboardActivity : AppCompatActivity() {
     private var navAvailable = false
     private var navOpen = false
 
+    /** The finger is on a part of the page that scrolls by itself, such as a dialog. */
+    private var onInnerScroll = false
+
     /** When the app went to the background, to recheck the TV on return. */
     private var pausedAt = 0L
 
@@ -136,6 +144,53 @@ class DashboardActivity : AppCompatActivity() {
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         fileCallback?.onReceiveValue(pickedFiles(result.resultCode, result.data))
         fileCallback = null
+    }
+
+    /** The file waiting for the save screen, while it is open. */
+    private var toSave: PageFile? = null
+    private val pickPlace = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val file = toSave
+        toSave = null
+        val place = result.data?.data
+        if (result.resultCode == RESULT_OK && place != null) writeFile(file, place)
+    }
+
+    /**
+     * Opens Android's own save screen, which needs no storage permission and
+     * lets the person choose the folder and the name.
+     */
+    private fun saveFile(file: PageFile) {
+        // A second press while the save screen is opening.
+        if (toSave != null) return
+        toSave = file
+        val ask = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(file.type)
+            .putExtra(Intent.EXTRA_TITLE, file.name)
+        try {
+            pickPlace.launch(ask)
+        } catch (e: ActivityNotFoundException) {
+            toSave = null
+            Toast.makeText(this, R.string.file_no_app, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** file is null when Android closed the app behind the save screen. */
+    private fun writeFile(file: PageFile?, place: Uri) {
+        val app = applicationContext
+        thread {
+            val saved = file != null && try {
+                // "t": saving over a longer file leaves none of it behind.
+                app.contentResolver.openOutputStream(place, "wt")?.use { it.write(file.bytes) } != null
+            } catch (e: IOException) {
+                false
+            } catch (e: SecurityException) {
+                false
+            }
+            main.post {
+                Toast.makeText(app, if (saved) R.string.file_saved else R.string.file_not_saved, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     /**
@@ -221,7 +276,8 @@ class DashboardActivity : AppCompatActivity() {
         }
         // Only the TV's own pages load here, and all this can do is recolour
         // the bars, follow the page's menu, hand the volume keys to its remote,
-        // and give its Motion pad the phone's turning while the pad is held.
+        // give its Motion pad the phone's turning while the pad is held, and
+        // offer a file to save, which the person then places or cancels.
         web.addJavascriptInterface(PageBridge(), "GlasshouseApp")
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -245,18 +301,22 @@ class DashboardActivity : AppCompatActivity() {
                 if (mainFrameFailed) return
                 showPage()
                 view.evaluateJavascript(WATCH_BACKGROUND, null)
+                view.evaluateJavascript(WATCH_INNER_SCROLL, null)
+                view.evaluateJavascript(PageFile.WATCH_DOWNLOADS, null)
             }
 
             // The remote's address can come and go without a new page, through
             // the dashboard's own history.
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                followRemote()
+                followPull()
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.INVISIBLE
                 refresh.isRefreshing = false
                 view.evaluateJavascript(WATCH_BACKGROUND, null)
+                view.evaluateJavascript(WATCH_INNER_SCROLL, null)
+                view.evaluateJavascript(PageFile.WATCH_DOWNLOADS, null)
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -357,7 +417,7 @@ class DashboardActivity : AppCompatActivity() {
                     TvPower.TurnOn.On -> load()
                     is TvPower.TurnOn.Refused -> {
                         progress.visibility = View.INVISIBLE
-                        val reason = result.reason.ifEmpty { getString(R.string.dash_power_on_no_reply) }
+                        val reason = controlFailure(result.reason)
                         showStatus(getString(R.string.dash_power_on_refused, target.name, reason), canRetry = true, canWake = true)
                     }
                     TvPower.TurnOn.NoAnswer -> if (target.mac == null) showError() else showWakeFailed()
@@ -374,7 +434,7 @@ class DashboardActivity : AppCompatActivity() {
     private fun showPage() {
         errorView.visibility = View.GONE
         web.visibility = View.VISIBLE
-        followRemote()
+        followPull()
         navMenu.visibility = if (navAvailable) View.VISIBLE else View.INVISIBLE
     }
 
@@ -482,9 +542,20 @@ class DashboardActivity : AppCompatActivity() {
                 if (isDestroyed) return@runOnUiThread
                 navAvailable = drawer
                 navOpen = drawer && open
+                followPull()
                 navLabel.text = section
                 navMenu.contentDescription = getString(R.string.dash_menu_named, section)
                 if (errorView.visibility != View.VISIBLE) navMenu.visibility = if (drawer) View.VISIBLE else View.INVISIBLE
+            }
+        }
+
+        /** A touch began on a part of the page that scrolls by itself. */
+        @JavascriptInterface
+        fun innerScroll() {
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                onInnerScroll = true
+                followPull()
             }
         }
 
@@ -497,7 +568,7 @@ class DashboardActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 remoteOpen = open
-                followRemote()
+                followPull()
             }
         }
 
@@ -509,6 +580,20 @@ class DashboardActivity : AppCompatActivity() {
         fun tabState(tab: String) {
             runOnUiThread {
                 if (!isDestroyed) tabShowing = tab
+            }
+        }
+
+        /** A file the page made to be kept, its bytes in base64. */
+        @JavascriptInterface
+        fun saveFile(name: String, type: String, base64: String) {
+            val bytes = try {
+                Base64.decode(base64, Base64.DEFAULT)
+            } catch (e: IllegalArgumentException) {
+                return
+            }
+            val file = PageFile(name, type, bytes)
+            runOnUiThread {
+                if (!isDestroyed) saveFile(file)
             }
         }
 
@@ -536,12 +621,22 @@ class DashboardActivity : AppCompatActivity() {
             (remoteOpen || TvLink.isRemoteUrl(web.url))
 
     /**
-     * Pull-to-refresh is off while the remote is on screen: a downward drag
-     * on its touchpad, with the page at the top, would otherwise be taken
-     * from the page and reload it. Back on when the remote closes.
+     * Pull-to-refresh is off while the remote or the menu is on screen, and
+     * for a touch on a part of the page that scrolls by itself. It only knows
+     * whether the page is at the top, so it would otherwise take a downward
+     * drag there and reload the page.
      */
-    private fun followRemote() {
-        if (web.visibility == View.VISIBLE) refresh.isEnabled = !remoteShowing()
+    private fun followPull() {
+        if (web.visibility == View.VISIBLE) refresh.isEnabled = !remoteShowing() && !navOpen && !onInnerScroll
+    }
+
+    // Each touch starts afresh: the page says at once if it is on a part that scrolls.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && onInnerScroll) {
+            onInnerScroll = false
+            followPull()
+        }
+        return super.dispatchTouchEvent(event)
     }
 
     /**
@@ -588,7 +683,7 @@ class DashboardActivity : AppCompatActivity() {
                 if (now - stepFailedAt < STEP_FAILED_QUIET_MS) return@post
                 stepFailedAt = now
                 Toast.makeText(this, getString(R.string.tv_volume_failed, target.name,
-                    problem.ifEmpty { getString(R.string.dash_power_on_no_reply) }), Toast.LENGTH_SHORT).show()
+                    controlFailure(problem)), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -614,6 +709,8 @@ class DashboardActivity : AppCompatActivity() {
         main.removeCallbacks(recheck)
         motion.stop()
         if (::web.isInitialized) {
+            // A sign-in just made is written out now, for the list and the tile.
+            CookieManager.getInstance().flush()
             web.onPause()
             web.pauseTimers()
             pausedAt = SystemClock.elapsedRealtime()
@@ -671,6 +768,21 @@ class DashboardActivity : AppCompatActivity() {
 
         /** For a server that answered the probe but then stalls on the page. */
         private const val PAGE_TIMEOUT_MS = 15_000L
+
+        /** Tells the app when a touch begins on a part of the page that scrolls by itself. */
+        private val WATCH_INNER_SCROLL = """
+            (function () {
+              if (window.__glasshouseInnerScroll) return;
+              window.__glasshouseInnerScroll = true;
+              addEventListener('touchstart', function (e) {
+                for (var n = e.target; n && n.nodeType === 1 && n !== document.body; n = n.parentNode) {
+                  if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) {
+                    return GlasshouseApp.innerScroll();
+                  }
+                }
+              }, { capture: true, passive: true });
+            })();
+        """.trimIndent()
 
         /**
          * Reports the page's background now and whenever the dashboard's

@@ -4,7 +4,7 @@ A phone app for [Glasshouse](https://github.com/rorygallagher2024/glasshouse),
 the dashboard for rooted LG webOS TVs. It keeps a list of TVs and opens each
 one's web dashboard full screen. The dashboard itself is the same page a browser gets;
 the app adds the list with each TV's online status, turning a TV on, and the
-file picker the sideload tab needs. It runs on Android 7.0 and later.
+file picker the sideload tab needs and saving the files the dashboard makes. It runs on Android 7.0 and later.
 
 It is on [Google Play](https://play.google.com/store/apps/details?id=org.glasshouse.android).
 
@@ -47,6 +47,11 @@ with a known MAC is offline, the app runs the SSDP search at most every two
 minutes, and a TV whose MAC matches takes its new address, keeping its name
 and token. Scanning its QR code again, or adding it by the new address, does
 the same. A fixed address for the TV on the router avoids the move altogether.
+
+On a TV with a password, the dashboard opens on its sign-in page. The app's own
+requests (the list, the tile, power and volume) send the cookie that signing in
+leaves in the WebView, so signing in once covers them all, for 90 days or until
+the password changes. Until then the card and the tile say Sign in needed.
 
 The list, tokens included, stays in the app's private storage and is left out
 of Android backups and phone-to-phone transfers.
@@ -192,6 +197,12 @@ page's `motionStart()` and `motionStop()`, and `motionRead()` answers the
 radians turned left (about the vertical, as gravity has it) and tilted up
 since the last read. `motionAvailable()` is false on a phone without a
 gyroscope, and the dashboard then leaves Motion out.
+
+The dashboard saves a backup, a log, picture settings or a screenshot by
+clicking a download link to a blob, which a WebView ignores. The app takes that
+click, passes the file over its bridge with `saveFile(name, type, base64)`, and
+opens Android's save screen, so it needs no storage permission. This needs
+nothing from the dashboard, so it works with any version.
 
 Pulling down at the top of a dashboard reloads it. A TV behind HTTPS with a
 certificate the phone does not trust is reported as such rather than as
