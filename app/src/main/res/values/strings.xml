@@ -52,6 +52,12 @@
     <string name="tv_tile_chosen">The Quick Settings tile now turns %1$s on and off</string>
     <string name="tile_label">Glasshouse TV</string>
     <string name="tile_no_tv">No TV chosen</string>
+    <string name="widget_remote">Remote</string>
+    <string name="widget_remote_description">Opens the chosen TV\'s remote</string>
+    <string name="widget_choose_tv">Choose a TV</string>
+    <string name="widget_no_tvs">There are no TVs in Glasshouse yet. Add one, then add this widget again.</string>
+    <string name="widget_open_app">Open Glasshouse</string>
+    <string name="widget_tv_option">%1$s · %2$s</string>
     <string name="tv_standby">Standby</string>
     <string name="tv_untrusted">Certificate not trusted</string>
     <string name="tv_turn_on">Turn on</string>

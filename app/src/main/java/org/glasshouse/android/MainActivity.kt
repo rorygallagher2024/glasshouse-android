@@ -398,6 +398,9 @@ class MainActivity : AppCompatActivity() {
                     model = identity?.model ?: tv?.model,
                 )
                 store.save(saved)
+                if (tv != null && tv.name != saved.name) {
+                    RemoteWidgetProvider.refresh(this, store.all())
+                }
                 refresh()
                 dialog.dismiss()
                 if (tv == null) mergeIfKnown(saved)
@@ -427,6 +430,7 @@ class MainActivity : AppCompatActivity() {
                     model = identity.model ?: older.model,
                 ))
                 store.remove(added.id)
+                RemoteWidgetProvider.refresh(this, store.all())
                 refresh()
                 Toast.makeText(this, getString(R.string.tv_updated, older.name), Toast.LENGTH_SHORT).show()
             }
@@ -438,6 +442,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage(getString(R.string.tv_remove_confirm, tv.name))
             .setPositiveButton(R.string.tv_remove) { _, _ ->
                 store.remove(tv.id)
+                RemoteWidgetProvider.refresh(this, store.all())
                 refresh()
             }
             .setNegativeButton(R.string.cancel, null)

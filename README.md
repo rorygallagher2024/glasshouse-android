@@ -73,6 +73,9 @@ round, every 15 seconds.
 A Quick Settings tile turns one TV on and off: the one chosen with Use for
 Quick Settings tile in its card's menu, or the only one.
 
+A home screen widget opens a TV's remote in one tap: choose the TV when
+placing it, and reconfigure it from the widget to change the choice.
+
 ## Turning a TV on
 
 > [!IMPORTANT]

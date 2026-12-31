@@ -67,6 +67,12 @@
 
     <style name="Theme.Glasshouse" parent="Base.Theme.Glasshouse" />
 
+    <style name="Theme.Glasshouse.WidgetConfigure" parent="Base.Theme.Glasshouse">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
     <style name="ShapeAppearance.Glasshouse.Square" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">0dp</item>
